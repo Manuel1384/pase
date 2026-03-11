@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Registro Escolar</title>
+<link href="style.css" rel="stylesheet"/>
+<link href="favicon-32x32.png" rel="icon" type="image/png"/>
+</head>
+<body>
+<header>
+<img alt="Logo" class="logo" src="logo.png"/>
+<div class="header-title">Registro de Asistencia - E.T.P. Nº1</div>
+</header>
+<div class="container">
+<div id="avisoServidor" style="display:none; background:rgba(196,30,58,0.9); color:#fff; padding:14px 20px; border-radius:10px; margin-bottom:18px; font-weight:700; text-align:center; width:92%; max-width:1000px;">
+  ⚠️ No se pudo conectar con el servidor Python. Verificá que esté corriendo en el puerto 5000.
+  <button onclick="recargarDatos()" style="margin-left:16px; background:rgba(255,255,255,0.2); border:2px solid #fff;">Reintentar</button>
+</div>
+<!-- TABS -->
+<div class="tabs">
+<button class="tab active" data-tab="asistencia">Asistencia</button>
+<button class="tab" data-tab="modificar">Modificar alumnos</button>
+<button class="tab" data-tab="estructura">Estructura</button>
+<button class="tab" data-tab="personal">Personal</button><button class="tab" data-tab="reportes">Reportes</button></div>
+<!-- ASISTENCIA -->
+<div class="panel active" id="asistencia">
+<h2>Registro de Asistencia</h2>
+<button id="btnRecargar" onclick="recargarDatos()">Actualizar datos</button>
+<div id="listaAsistencia"></div>
+</div>
+<!-- MODIFICAR ALUMNOS -->
+<div class="panel" id="modificar">
+<h2>Modificar alumnos</h2>
+<h3>Añadir nuevo alumno</h3>
+<form id="formAlumno" onsubmit="agregarAlumno(event)">
+<div class="form-group">
+<input id="nombreAlumno" placeholder="Nombre y apellido" required=""/>
+</div>
+<div class="form-group">
+<input id="dniAlumno" placeholder="DNI" required="" type="number"/>
+</div>
+<div class="form-group">
+<input id="telefonoAlumno" placeholder="Teléfono del tutor (WhatsApp)" required="" type="tel"/>
+</div>
+<div class="form-group">
+<input id="rfidAlumno" placeholder="Clave RFID" required=""/>
+</div>
+<div class="form-group">
+<select id="anioAlumno" required=""></select>
+</div>
+<div class="form-group">
+<select id="divisionAlumno" required=""></select>
+</div>
+<button type="submit">Agregar alumno</button>
+</form>
+<h3>Listado de alumnos</h3>
+<div id="listaAlumnos"></div>
+</div>
+<!-- ESTRUCTURA -->
+<div class="panel" id="estructura">
+<h2>Estructura de Años y Divisiones</h2>
+<div class="form-group estructura-top">
+<input id="nuevoAnio" min="1" placeholder="Número de Año" type="number"/>
+<button onclick="agregarAnio()">Agregar Año</button>
+</div>
+<div id="listaAnios"></div>
+</div><div class="panel" id="personal">
+<h2>Personal / Docentes / Directivos</h2>
+<h3>Añadir nuevo personal</h3>
+<form id="formPersonal" onsubmit="agregarPersonal(event)">
+<div class="form-group">
+<input id="nombrePersonal" placeholder="Nombre y apellido" required=""/>
+</div>
+<div class="form-group">
+<input id="dniPersonal" placeholder="DNI" type="number"/>
+</div>
+<div class="form-group">
+<input id="telefonoPersonal" placeholder="Teléfono (opcional)" type="tel"/>
+</div>
+<div class="form-group">
+<input id="rfidPersonal" placeholder="Clave RFID" required=""/>
+</div>
+<div class="form-group">
+<select id="rolPersonal" required="">
+<option value="docente">Docente</option>
+<option value="directivo">Directivo</option>
+<option value="personal">Personal</option>
+</select>
+</div>
+<button type="submit">Agregar personal</button>
+</form>
+<h3>Listado de personal</h3>
+<div id="listaPersonal"></div>
+<h3>Asistencia de personal (en vivo)</h3>
+<div id="asistenciaPersonal"></div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PANEL DE REPORTES MEJORADO - REEMPLAZAR DESDE LÍNEA 97-172  -->
+<!-- ============================================================ -->
+
+<div class="panel" id="reportes">
+<h2>📊 REPORTES DE ASISTENCIA</h2>
+
+<!-- ESTADÍSTICAS RÁPIDAS -->
+<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:22px;">
+  <div style="background:rgba(0,58,140,0.85); padding:18px; border-radius:12px; text-align:center; border:2px solid rgba(0,58,140,0.9);">
+    <div style="font-size:2.6em; font-weight:900;" id="statDiaria">0</div>
+    <div style="font-size:0.85em; opacity:0.9; margin-top:4px;">Presentes hoy</div>
+  </div>
+  <div style="background:rgba(196,30,58,0.75); padding:18px; border-radius:12px; text-align:center; border:2px solid rgba(196,30,58,0.9);">
+    <div style="font-size:2.6em; font-weight:900;" id="statAusentes">0</div>
+    <div style="font-size:0.85em; opacity:0.9; margin-top:4px;">Ausentes hoy</div>
+  </div>
+  <div style="background:rgba(74,150,60,0.75); padding:18px; border-radius:12px; text-align:center; border:2px solid rgba(74,200,80,0.7);">
+    <div style="font-size:2.6em; font-weight:900;" id="statPorcentaje">0%</div>
+    <div style="font-size:0.85em; opacity:0.9; margin-top:4px;">% Asistencia</div>
+  </div>
+  <div style="background:rgba(180,120,0,0.75); padding:18px; border-radius:12px; text-align:center; border:2px solid rgba(220,160,0,0.7);">
+    <div style="font-size:2.6em; font-weight:900;" id="statMasFaltas">—</div>
+    <div style="font-size:0.85em; opacity:0.9; margin-top:4px;">Más ausencias</div>
+  </div>
+</div>
+
+<!-- RANKING FALTAS -->
+<div id="rankingFaltas" style="display:none; background:rgba(15,31,61,0.75); padding:16px; border-radius:12px; margin-bottom:18px; border:2px solid rgba(196,30,58,0.5);">
+  <h3 style="color:#ff6b6b; margin:0 0 10px 0; font-size:1em;">🔴 Alumnos con más ausencias</h3>
+  <div id="rankingLista" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+</div>
+
+<!-- FILTROS -->
+<div style="background:rgba(15,31,61,0.75); padding:20px; border-radius:12px; margin-bottom:18px; border:2px solid rgba(0,58,140,0.6);">
+  <h3 style="color:#4af36b; margin:0 0 14px 0; font-size:1em;">🔍 Filtros de reporte</h3>
+  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:14px;">
+    <div>
+      <label style="font-size:0.85em; opacity:0.8;">Año:</label>
+      <select id="repAnio" onchange="cargarDivisionesFiltro(); actualizarEstadisticas();">
+        <option value="">Todos</option>
+      </select>
+    </div>
+    <div>
+      <label style="font-size:0.85em; opacity:0.8;">División:</label>
+      <select id="repDivision" onchange="actualizarEstadisticas();">
+        <option value="">Todas</option>
+      </select>
+    </div>
+    <div>
+      <label style="font-size:0.85em; opacity:0.8;">Fecha:</label>
+      <input id="repHasta" type="date" onchange="actualizarEstadisticas();">
+    </div>
+  </div>
+  <button onclick="generarVistaPrevia()" style="background:rgba(74,243,107,0.85); color:#0f1f3d; font-weight:900; border-color:rgba(74,243,107,0.9); margin-right:8px;">
+    🔎 Ver Vista Previa
+  </button>
+</div>
+
+<!-- DESCARGAS EXCEL -->
+<div style="background:rgba(15,31,61,0.75); padding:20px; border-radius:12px; margin-bottom:18px; border:2px solid rgba(0,100,50,0.6);">
+  <h3 style="color:#4af36b; margin:0 0 14px 0; font-size:1em;">📥 Descargar reportes Excel</h3>
+  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px;">
+
+    <div style="background:rgba(0,100,50,0.3); padding:14px; border-radius:10px; border:1px solid rgba(0,150,70,0.5);">
+      <div style="font-weight:800; margin-bottom:6px; font-size:0.95em;">📅 Reporte del día</div>
+      <div style="font-size:0.8em; opacity:0.75; margin-bottom:10px;">Estado actual de todos los alumnos hoy</div>
+      <button onclick="excelDiario()" style="width:100%; background:rgba(0,130,60,0.85); border-color:rgba(0,180,80,0.7); font-size:0.9em;">
+        Descargar diario
+      </button>
+    </div>
+
+    <div style="background:rgba(0,58,140,0.3); padding:14px; border-radius:10px; border:1px solid rgba(0,100,200,0.5);">
+      <div style="font-weight:800; margin-bottom:6px; font-size:0.95em;">📆 Reporte semanal</div>
+      <div style="font-size:0.8em; opacity:0.75; margin-bottom:6px;">Una hoja por año/división</div>
+      <select id="repSemAnio" style="margin:4px 0; font-size:0.85em;">
+        <option value="">Todos los años</option>
+      </select>
+      <button onclick="excelSemanal()" style="width:100%; background:rgba(0,80,180,0.85); border-color:rgba(0,120,220,0.7); font-size:0.9em; margin-top:6px;">
+        Descargar semanal
+      </button>
+    </div>
+
+    <div style="background:rgba(120,40,140,0.3); padding:14px; border-radius:10px; border:1px solid rgba(160,60,180,0.5);">
+      <div style="font-weight:800; margin-bottom:6px; font-size:0.95em;">📊 Reporte completo</div>
+      <div style="font-size:0.8em; opacity:0.75; margin-bottom:10px;">Todos los años y divisiones, con resumen</div>
+      <button onclick="excelCompleto()" style="width:100%; background:rgba(130,40,160,0.85); border-color:rgba(180,60,200,0.7); font-size:0.9em;">
+        Descargar completo
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- VISTA PREVIA -->
+<div id="vistaPrevia" style="background:rgba(15,31,61,0.5); padding:20px; border-radius:12px; margin-top:18px; display:none;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+    <h3 style="margin:0; color:#d7d7d7; font-size:1em;">📋 Vista previa</h3>
+    <span id="paginacionInfo" style="font-size:0.82em; opacity:0.7;"></span>
+  </div>
+  <div id="tablaPreviaDatos" style="overflow-x:auto;"></div>
+  <div style="margin-top:12px; text-align:center; font-size:0.9em;">
+    <button class="btn-chip" onclick="cambiarPagina(-1)">◀ Anterior</button>
+    <span id="paginacionNumeros" style="margin:0 10px;"></span>
+    <button class="btn-chip" onclick="cambiarPagina(1)">Siguiente ▶</button>
+  </div>
+</div>
+
+</div>
+
+</div><!-- fin .container -->
+
+<!-- ============================================================ -->
+<!-- FIN DEL PANEL DE REPORTES - Actualizado 05/03/26 por manu     -->
+<!-- ============================================================ -->
+
+<script>
+let estructura = {};
+let alumnos = {};
+let personas = {};
+let asistencia = {};
+// movimientos se guardan en el servidor (append-only)
+
+
+/* ====== NUEVO: lock para que no se pise el guardado ====== */
+let guardando = false;
+
+/* ================= TABS ================= */
+
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.tab).classList.add('active');
+    actualizarSelects();
+    renderAlumnos();
+    renderAsistencia();
+    renderPersonal();
+    renderAsistenciaPersonal();
+  });
+});
+
+/* ================= ESTRUCTURA ================= */
+
+function renderAnios(){
+  const lista = document.getElementById('listaAnios');
+  lista.innerHTML = '';
+
+  Object.keys(estructura).forEach(anio=>{
+    const div = document.createElement('div');
+    div.className = 'year-block';
+
+    div.innerHTML = `
+      <div class="year-header">
+        <div class="year-title">Año ${anio}</div>
+        <div class="button-group">
+          <button onclick="editarDivisiones(${anio})">Editar divisiones</button>
+          <button class="btn-danger" onclick="eliminarAnio(${anio})">Eliminar Año</button>
+        </div>
+      </div>
+
+      <div class="year-controls">
+        <input id="cantDiv-${anio}" type="number" min="1" value="${estructura[anio].length}">
+        <button onclick="cambiarDivisiones(${anio})">Actualizar divisiones</button>
+      </div>
+
+      <div class="division-list">
+        Divisiones: ${estructura[anio].join(', ')}
+      </div>
+    `;
+    lista.appendChild(div);
+  });
+
+  /* ====== CAMBIO: NO guardar acá (render no debe guardar) ====== */
+  actualizarSelects();
+}
+
+function agregarAnio(){
+  const anio = document.getElementById('nuevoAnio').value;
+  if(!anio || estructura[anio]) return;
+
+  estructura[anio] = [1,2,3,4,5];
+  alumnos[anio] = {};
+  renderAnios();
+  guardar();
+}
+
+function eliminarAnio(anio){
+  if(confirm(`Eliminar el Año ${anio} y todos sus alumnos?`)){
+    delete estructura[anio];
+    delete alumnos[anio];
+    delete asistencia[anio];
+    renderAnios();
+    guardar();
+  }
+}
+
+function cambiarDivisiones(anio){
+  const nuevaCant = parseInt(document.getElementById(`cantDiv-${anio}`).value);
+  if(!nuevaCant || nuevaCant <= 0) return;
+
+  const actual = estructura[anio].length;
+
+  if(nuevaCant < actual){
+    estructura[anio] = estructura[anio].slice(0, nuevaCant);
+    for(let d in alumnos[anio]){
+      if(Number(d) > nuevaCant) delete alumnos[anio][d];
+    }
+  } else if(nuevaCant > actual){
+    const max = Math.max(...estructura[anio]);
+    for(let i=1;i<=nuevaCant-actual;i++){
+      estructura[anio].push(max+i);
+    }
+  }
+  renderAnios();
+  guardar();
+}
+
+function editarDivisiones(anio){
+  alert(`Año ${anio}: divisiones actuales ${estructura[anio].join(', ')}`);
+}
+
+/* ================= ALUMNOS ================= */
+
+function actualizarSelects(){
+  const anioSel = document.getElementById('anioAlumno');
+  const divSel = document.getElementById('divisionAlumno');
+
+  anioSel.innerHTML = '<option value="">Seleccionar Año</option>';
+  Object.keys(estructura).forEach(anio=>{
+    anioSel.innerHTML += `<option value="${anio}">${anio}</option>`;
+  });
+
+  anioSel.onchange = ()=>{
+    divSel.innerHTML = '<option value="">Seleccionar división</option>';
+    if(estructura[anioSel.value]){
+      estructura[anioSel.value].forEach(d=>{
+        divSel.innerHTML += `<option value="${d}">${d}</option>`;
+      });
+    }
+  };
+}
+
+function agregarAlumno(e){
+  e.preventDefault();
+
+  const nombre = nombreAlumno.value.trim();
+  const dni = dniAlumno.value.trim();
+  const telefono = telefonoAlumno.value.trim();
+  const rfid = rfidAlumno.value.trim();
+  const anio = anioAlumno.value;
+  const div = divisionAlumno.value;
+
+  if(!anio || !div){
+    alert('Selecciona Año y división');
+    return;
+  }
+
+  if(!alumnos[anio]) alumnos[anio] = {};
+  if(!alumnos[anio][div]) alumnos[anio][div] = [];
+
+  /* ====== CAMBIO: telefono se guarda como tutor (para Python) ====== */
+  alumnos[anio][div].push({nombre,dni,tutor:telefono,rfid});
+
+  e.target.reset();
+  renderAlumnos();
+  guardar();
+}
+
+function renderAlumnos(){
+  const cont = document.getElementById('listaAlumnos');
+  cont.innerHTML = '';
+
+  Object.keys(alumnos).forEach(anio=>{
+    const bloque = document.createElement('div');
+    bloque.innerHTML = `<h4>Año ${anio}</h4>`;
+
+    Object.keys(alumnos[anio]).forEach(div=>{
+      const lista = alumnos[anio][div];
+      if(lista.length){
+        let tabla = `
+        <table>
+          <tr>
+            <th>División</th>
+            <th>Nombre</th>
+            <th>DNI</th>
+            <th>Teléfono</th>
+            <th>RFID</th>
+            <th>Acción</th>
+          </tr>`;
+        lista.forEach((a,i)=>{
+          tabla += `
+          <tr>
+            <td>${div}</td>
+            <td>${a.nombre}</td>
+            <td>${a.dni}</td>
+            <td>${a.tutor || ''}</td>
+            <td>${a.rfid}</td>
+            <td><button class="btn-danger" onclick="eliminarAlumno('${anio}','${div}',${i})">Eliminar</button></td>
+          </tr>`;
+        });
+        tabla += '</table>';
+        bloque.innerHTML += tabla;
+      }
+    });
+    cont.appendChild(bloque);
+  });
+}
+
+
+function agregarPersonal(e){
+  e.preventDefault();
+  const nombre = nombrePersonal.value.trim();
+  const dni = dniPersonal.value.trim();
+  const telefono = telefonoPersonal.value.trim();
+  const rfid = rfidPersonal.value.trim();
+  const rol = rolPersonal.value;
+
+  if(!rfid){
+    alert('RFID vacío');
+    return;
+  }
+
+  // Guardar en personas (backend lo usa para RFID)
+  personas[rfid] = {
+    uid: rfid,
+    nombre,
+    dni,
+    telefono,
+    rol,
+    activo: true
+  };
+
+  e.target.reset();
+  renderPersonal();
+  guardar();
+}
+
+function eliminarPersonal(uid){
+  if(confirm('Eliminar personal?')){
+    delete personas[uid];
+    renderPersonal();
+    guardar();
+  }
+}
+
+function renderPersonal(){
+  const cont = document.getElementById('listaPersonal');
+  cont.innerHTML = '';
+
+  const lista = Object.values(personas || {}).filter(p => p.rol && p.rol !== 'alumno');
+  if(!lista.length){
+    cont.innerHTML = '<div class="mini-hint">No hay personal cargado.</div>';
+    return;
+  }
+
+  lista.sort((a,b)=> (a.rol||'').localeCompare(b.rol||'') || (a.nombre||'').localeCompare(b.nombre||''));
+
+  let tabla = `
+  <table>
+    <tr>
+      <th>Rol</th>
+      <th>Nombre</th>
+      <th>DNI</th>
+      <th>Teléfono</th>
+      <th>RFID</th>
+      <th>Acción</th>
+    </tr>`;
+  lista.forEach(p=>{
+    tabla += `
+    <tr>
+      <td>${p.rol}</td>
+      <td>${p.nombre || ''}</td>
+      <td>${p.dni || ''}</td>
+      <td>${p.telefono || ''}</td>
+      <td>${p.uid || ''}</td>
+      <td><button class="btn-danger" onclick="eliminarPersonal('${p.uid}')">Eliminar</button></td>
+    </tr>`;
+  });
+  tabla += '</table>';
+  cont.innerHTML = tabla;
+}
+
+function renderAsistenciaPersonal(){
+  const cont = document.getElementById('asistenciaPersonal');
+  cont.innerHTML = '';
+
+  const data = (asistencia && asistencia._personal) ? asistencia._personal : null;
+  if(!data){
+    cont.innerHTML = '<div class="mini-hint">Sin registros todavía.</div>';
+    return;
+  }
+
+  let html = '';
+  Object.keys(data).forEach(rol=>{
+    const grupo = data[rol] || {};
+    const lista = Object.values(grupo);
+    lista.sort((a,b)=> (a.nombre||'').localeCompare(b.nombre||''));
+
+    html += `<h4>${rol.toUpperCase()}</h4>`;
+    if(!lista.length){
+      html += `<div class="mini-hint">Sin registros.</div>`;
+      return;
+    }
+
+    html += `
+    <table>
+      <tr>
+        <th>Nombre</th>
+        <th>Estado</th>
+        <th>Hora</th>
+        <th>Turno</th>
+        <th>RFID</th>
+      </tr>`;
+    lista.forEach(r=>{
+      const dentro = (r.estado === 'Dentro' || r.ultimo === 'ENTRADA');
+      html += `
+      <tr>
+        <td>${r.nombre || ''}</td>
+        <td class="${dentro ? 'estado-dentro' : 'estado-fuera'}">${r.estado || ''}</td>
+        <td>${r.hora || ''}</td>
+        <td>${r.turno || ''}</td>
+        <td>${r.rfid || ''}</td>
+      </tr>`;
+    });
+    html += '</table>';
+  });
+
+  cont.innerHTML = html;
+}
+function eliminarAlumno(anio,div,i){
+  if(confirm('Eliminar alumno?')){
+    alumnos[anio][div].splice(i,1);
+    renderAlumnos();
+    guardar();
+  }
+}
+
+/* ================= ASISTENCIA ================= */
+
+function renderAsistencia(){
+  const cont = document.getElementById('listaAsistencia');
+  cont.innerHTML = '';
+
+  Object.keys(estructura).forEach(anio=>{
+    const bloque = document.createElement('div');
+    bloque.className = 'year-block';
+    bloque.innerHTML = `
+      <div class="year-header" onclick="toggleDivisiones('${anio}')">
+        <div class="year-title">Año ${anio}</div>
+      </div>
+      <div id="divisiones-${anio}" class="division-list" style="display:none"></div>
+    `;
+    cont.appendChild(bloque);
+  });
+}
+
+function toggleDivisiones(anio){
+  const lista = document.getElementById(`divisiones-${anio}`);
+  lista.style.display = lista.style.display === 'block' ? 'none' : 'block';
+  lista.innerHTML = '';
+
+  estructura[anio].forEach(div=>{
+    const btn = document.createElement('button');
+    btn.textContent = `División ${div}`;
+    btn.onclick = ()=>mostrarAlumnosAsistencia(anio,div);
+    lista.appendChild(btn);
+  });
+}
+
+function mostrarAlumnosAsistencia(anio,div){
+  const lista = document.getElementById('listaAsistencia');
+  
+  if(!alumnos[anio] || !alumnos[anio][div]){
+    lista.innerHTML = '<p>No hay alumnos en este curso</p>';
+    return;
+  }
+
+  let tabla = `<h3>Asistencia: ${anio}° ${div}°</h3><table>
+    <tr>
+      <th>Nombre</th>
+      <th>DNI</th>
+      <th>Tutor</th>
+      <th>RFID</th>
+      <th>Entrada</th>
+      <th>Salida</th>
+    </tr>`;
+
+  alumnos[anio][div].forEach(a=>{
+    if(!asistencia[anio]) asistencia[anio] = {};
+    if(!asistencia[anio][div]) asistencia[anio][div] = {};
+    if(!asistencia[anio][div][a.rfid]){
+      asistencia[anio][div][a.rfid] = {
+        nombre: a.nombre,
+        dni: a.dni,
+        tutor: a.tutor,
+        rfid: a.rfid,
+        estado: 'Fuera',
+        hora: '',
+        ultimo: 'SALIDA'
+      };
+    }
+    const r = asistencia[anio][div][a.rfid];
+    
+    // Determinar si está dentro o fuera
+    const estadoActual = r.estado === 'Dentro' ? 'Dentro' : 'Fuera';
+    const horaActual = r.hora || '--:--';
+    
+    // Determinar color de la fila según estado
+    const colorFila = estadoActual === 'Dentro' ? 'background:rgba(74,243,107,0.15);' : '';
+    
+    tabla += `
+    <tr style="${colorFila}">
+      <td>${r.nombre}</td>
+      <td>${r.dni}</td>
+      <td>${r.tutor || ''}</td>
+      <td>${r.rfid}</td>
+      <td>
+        ${estadoActual === 'Fuera' ? 
+          `<button onclick="marcarEntrada('${anio}','${div}','${r.rfid}')" style="background:rgba(74,243,107,0.85);">Marcar Entrada</button>` :
+          `<span style="color:#4af36b;font-weight:bold;">${horaActual}</span>`
+        }
+      </td>
+      <td>
+        ${estadoActual === 'Dentro' ? 
+          `<button onclick="marcarSalida('${anio}','${div}','${r.rfid}')" style="background:rgba(255,107,107,0.85);">Marcar Salida</button>` :
+          `<span style="color:#ff6b6b;">--:--</span>`
+        }
+      </td>
+    </tr>`;
+  });
+
+  tabla += '</table>';
+  lista.innerHTML = tabla;
+}
+
+function marcarEntrada(anio,div,rfid){
+  const r = asistencia[anio][div][rfid];
+  const hora = new Date().toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'});
+  r.estado = 'Dentro';
+  r.ultimo = 'ENTRADA';
+  r.hora = hora;
+  mostrarAlumnosAsistencia(anio,div);
+  guardar();
+}
+
+function marcarSalida(anio,div,rfid){
+  const r = asistencia[anio][div][rfid];
+  const hora = new Date().toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'});
+  r.estado = 'Fuera';
+  r.ultimo = 'SALIDA';
+  r.hora = hora;
+  mostrarAlumnosAsistencia(anio,div);
+  guardar();
+}
+
+/* ================= GUARDADO ================= */
+
+function guardar(){
+  /* ====== CAMBIO: evitar guardados simultáneos y ver si falla ====== */
+  if(guardando) return;
+  guardando = true;
+
+  fetch('/save_data',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({estructura,alumnos,personas,asistencia})
+  })
+  .then(r=>{
+    if(!r.ok) throw new Error('No se pudo guardar');
+  })
+  .catch(err=>{
+    console.log('Error guardando:', err);
+    alert('Error al guardar. Revisá que Python esté abierto.');
+  })
+  .finally(()=>{
+    guardando = false;
+  });
+}
+
+function recargarDatos(){
+  fetch('/get_data')
+    .then(r=>r.json())
+    .then(d=>{
+      estructura = d.estructura || {};
+      alumnos = d.alumnos || {};
+      personas = d.personas || {};
+      asistencia = d.asistencia || {};
+      const aviso = document.getElementById('avisoServidor');
+      if(aviso) aviso.style.display = 'none';
+      renderAnios();
+      renderAlumnos();
+      renderAsistencia();
+      renderPersonal();
+      renderAsistenciaPersonal();
+      inicializarReportes();
+    })
+    .catch(()=>{
+      const aviso = document.getElementById('avisoServidor');
+      if(aviso) aviso.style.display = 'block';
+    });
+}
+
+recargarDatos();
+
+
+/* ====== REPORTES ====== */
+
+
+
+
+
+
+// Llenar selects de reportes cada vez que actualiza estructura
+const _oldActualizarSelects = actualizarSelects;
+actualizarSelects = function(){
+  _oldActualizarSelects();
+  if(typeof inicializarReportes === 'function') inicializarReportes();
+};
+
+
+/* === REPORTES === */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ============================================================
+   FUNCIONES DE REPORTES - SISTEMA DE ASISTENCIA E.T.P. Nº1
+   ------------------------------------------------------------
+   Este bloque maneja todo lo relacionado al panel "Reportes":
+   - Estadísticas rápidas (presentes, ausentes, %, más faltas)
+   - Filtros por año/división/fecha
+   - Vista previa paginada
+   - Descarga de Excel real con múltiples hojas (usa SheetJS)
+   ============================================================ */
+
+/* ── Variables globales de reportes ── */
+let paginaActual     = 1;          // Página actual de la vista previa
+let registrosPorPagina = 50;       // Cuántos registros por página
+let datosReporte     = [];         // Array con los datos filtrados actuales
+
+/* ── Carga de SheetJS (biblioteca para generar .xlsx real) ──
+   Se carga dinámicamente solo cuando se necesita por primera vez */
+function cargarSheetJS(callback){
+  if(window.XLSX){ callback(); return; }
+  const s = document.createElement('script');
+  s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  s.onload = callback;
+  document.head.appendChild(s);
+}
+
+/* ── inicializarReportes()
+   Se llama al cargar datos del servidor o al cambiar de tab.
+   Rellena los selects de año con la estructura actual. ── */
+function inicializarReportes(){
+  const hoy = new Date().toISOString().slice(0,10);
+  const el = document.getElementById('repHasta');
+  if(el) el.value = hoy;
+
+  const repAnio    = document.getElementById('repAnio');
+  const repSemAnio = document.getElementById('repSemAnio');
+  if(!repAnio) return;
+
+  // Limpiar y rellenar selects con los años disponibles
+  repAnio.innerHTML    = '<option value="">Todos</option>';
+  if(repSemAnio) repSemAnio.innerHTML = '<option value="">Todos los años</option>';
+
+  Object.keys(estructura || {}).sort((a,b)=>parseInt(a)-parseInt(b)).forEach(anio=>{
+    repAnio.innerHTML += `<option value="${anio}">${anio}°</option>`;
+    if(repSemAnio) repSemAnio.innerHTML += `<option value="${anio}">${anio}°</option>`;
+  });
+
+  actualizarEstadisticas();
+}
+
+/* ── cargarDivisionesFiltro()
+   Rellena el select de División según el Año elegido en el filtro ── */
+function cargarDivisionesFiltro(){
+  const anio     = document.getElementById('repAnio').value;
+  const divSelect = document.getElementById('repDivision');
+  divSelect.innerHTML = '<option value="">Todas</option>';
+  if(anio && estructura[anio]){
+    estructura[anio].forEach(div=>{
+      divSelect.innerHTML += `<option value="${div}">${div}°</option>`;
+    });
+  }
+}
+
+/* ── obtenerDatosActuales()
+   Convierte el objeto "asistencia" (que viene del servidor) en un
+   array plano de registros, aplicando los filtros seleccionados.
+   Cada elemento tiene: alumno, anio, division, estado, hora. ── */
+function obtenerDatosActuales(filtAnio, filtDiv){
+  const filas = [];
+  for(let anio in asistencia){
+    if(anio === '_personal') continue;
+    if(filtAnio && anio !== filtAnio) continue;
+    for(let div in asistencia[anio]){
+      if(filtDiv && String(div) !== String(filtDiv)) continue;
+      for(let rfid in asistencia[anio][div]){
+        const r = asistencia[anio][div][rfid];
+        filas.push({
+          fecha    : new Date().toLocaleDateString('es-AR'),
+          alumno   : r.nombre  || 'Sin nombre',
+          anio     : anio,
+          division : div,
+          estado   : r.estado  || 'Fuera',
+          hora     : r.hora    || '--:--',
+          rfid     : rfid
+        });
+      }
+    }
+  }
+  return filas;
+}
+
+/* ── actualizarEstadisticas()
+   Calcula y muestra en las tarjetas superiores:
+   - Cantidad de alumnos presentes
+   - Cantidad de ausentes
+   - Porcentaje de asistencia
+   - El alumno con más ausencias (en el snapshot actual)
+   También muestra el ranking de los 5 con más ausencias ── */
+function actualizarEstadisticas(){
+  const filtAnio = document.getElementById('repAnio')?.value || '';
+  const filtDiv  = document.getElementById('repDivision')?.value || '';
+  const filas    = obtenerDatosActuales(filtAnio, filtDiv);
+
+  const presentes = filas.filter(r => r.estado === 'Dentro').length;
+  const ausentes  = filas.filter(r => r.estado !== 'Dentro').length;
+  const total     = filas.length;
+  const pct       = total > 0 ? Math.round(presentes / total * 100) : 0;
+
+  // Contar ausencias por alumno
+  const conteo = {};
+  filas.filter(r => r.estado !== 'Dentro').forEach(r=>{
+    conteo[r.alumno] = (conteo[r.alumno] || 0) + 1;
+  });
+  const ranking = Object.entries(conteo).sort((a,b)=>b[1]-a[1]).slice(0,5);
+
+  // Actualizar tarjetas
+  document.getElementById('statDiaria').textContent    = presentes;
+  document.getElementById('statAusentes').textContent  = ausentes;
+  document.getElementById('statPorcentaje').textContent = pct + '%';
+  document.getElementById('statMasFaltas').textContent =
+    ranking.length ? ranking[0][0].split(' ')[0] : '—';
+
+  // Ranking de faltas
+  const rankEl   = document.getElementById('rankingFaltas');
+  const listaEl  = document.getElementById('rankingLista');
+  if(ranking.length){
+    rankEl.style.display = 'block';
+    listaEl.innerHTML = ranking.map(([nombre, cant])=>
+      `<span style="background:rgba(196,30,58,0.7); padding:6px 12px; border-radius:999px; font-size:0.88em;">
+        ${nombre} <strong>(${cant})</strong>
+       </span>`
+    ).join('');
+  } else {
+    rankEl.style.display = 'none';
+  }
+}
+
+/* ── generarVistaPrevia()
+   Arma datosReporte con los filtros activos y muestra la tabla paginada ── */
+function generarVistaPrevia(){
+  const filtAnio = document.getElementById('repAnio')?.value || '';
+  const filtDiv  = document.getElementById('repDivision')?.value || '';
+
+  datosReporte = obtenerDatosActuales(filtAnio, filtDiv);
+  datosReporte.sort((a,b)=>{
+    if(a.anio !== b.anio) return parseInt(a.anio)-parseInt(b.anio);
+    if(a.division !== b.division) return parseInt(a.division)-parseInt(b.division);
+    return a.alumno.localeCompare(b.alumno);
+  });
+
+  paginaActual = 1;
+  mostrarPagina();
+  document.getElementById('vistaPrevia').style.display = 'block';
+}
+
+/* ── mostrarPagina()
+   Renderiza la tabla de la página actual con estilos visuales
+   (verde = presente, rojo = ausente) ── */
+function mostrarPagina(){
+  const inicio = (paginaActual - 1) * registrosPorPagina;
+  const fin    = inicio + registrosPorPagina;
+  const pagina = datosReporte.slice(inicio, fin);
+
+  let html = `
+    <table style="width:100%; border-collapse:collapse;">
+      <thead>
+        <tr style="background:rgba(0,58,140,0.92);">
+          <th style="padding:10px; border:1px solid rgba(0,58,140,0.75);">Fecha</th>
+          <th style="padding:10px; border:1px solid rgba(0,58,140,0.75);">Alumno</th>
+          <th style="padding:10px; border:1px solid rgba(0,58,140,0.75);">Año</th>
+          <th style="padding:10px; border:1px solid rgba(0,58,140,0.75);">División</th>
+          <th style="padding:10px; border:1px solid rgba(0,58,140,0.75);">Estado</th>
+          <th style="padding:10px; border:1px solid rgba(0,58,140,0.75);">Hora entrada</th>
+        </tr>
+      </thead><tbody>`;
+
+  pagina.forEach(r=>{
+    const dentro = r.estado === 'Dentro';
+    const bg     = dentro ? 'background:rgba(74,243,107,0.08);' : '';
+    const color  = dentro ? 'color:#4af36b; font-weight:bold;' : 'color:#ff6b6b;';
+    html += `<tr style="${bg}">
+      <td style="padding:9px; border:1px solid rgba(0,58,140,0.5);">${r.fecha}</td>
+      <td style="padding:9px; border:1px solid rgba(0,58,140,0.5);">${r.alumno}</td>
+      <td style="padding:9px; border:1px solid rgba(0,58,140,0.5); text-align:center;">${r.anio}°</td>
+      <td style="padding:9px; border:1px solid rgba(0,58,140,0.5); text-align:center;">${r.division}°</td>
+      <td style="padding:9px; border:1px solid rgba(0,58,140,0.5); ${color}">${r.estado}</td>
+      <td style="padding:9px; border:1px solid rgba(0,58,140,0.5);">${r.hora}</td>
+    </tr>`;
+  });
+
+  html += '</tbody></table>';
+  document.getElementById('tablaPreviaDatos').innerHTML = html;
+
+  const total = datosReporte.length;
+  document.getElementById('paginacionInfo').textContent =
+    `Mostrando ${inicio+1}–${Math.min(fin,total)} de ${total} registros`;
+
+  const totalPag = Math.ceil(total / registrosPorPagina);
+  let nums = '';
+  for(let i=1; i<=Math.min(totalPag,8); i++){
+    const activo = i===paginaActual ? 'background:rgba(196,30,58,0.85);' : '';
+    nums += `<button class="btn-chip" style="${activo}" onclick="irAPagina(${i})">${i}</button> `;
+  }
+  document.getElementById('paginacionNumeros').innerHTML = nums;
+}
+
+function cambiarPagina(dir){
+  const total = Math.ceil(datosReporte.length / registrosPorPagina);
+  paginaActual = Math.max(1, Math.min(paginaActual + dir, total));
+  mostrarPagina();
+}
+
+function irAPagina(p){ paginaActual = p; mostrarPagina(); }
+
+/* ════════════════════════════════════════════════════
+   FUNCIONES DE EXPORTACIÓN A EXCEL (.xlsx)
+   Usa la biblioteca SheetJS (XLSX) para generar archivos
+   Excel reales con formato, colores y múltiples hojas.
+   ════════════════════════════════════════════════════ */
+
+/* ── Función auxiliar: estilo de celda con color ──
+   SheetJS maneja estilos a través de objetos con "s" (style).
+   fill: color de fondo  |  font: fuente  |  alignment: alineación */
+function estiloEncabezado(colorHex){
+  return {
+    fill: { fgColor: { rgb: colorHex } },
+    font: { bold: true, color: { rgb: 'FFFFFF' }, sz: 11 },
+    alignment: { horizontal: 'center', vertical: 'center' },
+    border: {
+      top:    {style:'thin', color:{rgb:'003A8C'}},
+      bottom: {style:'thin', color:{rgb:'003A8C'}},
+      left:   {style:'thin', color:{rgb:'003A8C'}},
+      right:  {style:'thin', color:{rgb:'003A8C'}}
+    }
+  };
+}
+
+function estiloCelda(colorHex){
+  return {
+    fill: { fgColor: { rgb: colorHex || 'FFFFFF' } },
+    font: { sz: 10 },
+    alignment: { vertical: 'center' },
+    border: {
+      top:    {style:'thin', color:{rgb:'CCCCCC'}},
+      bottom: {style:'thin', color:{rgb:'CCCCCC'}},
+      left:   {style:'thin', color:{rgb:'CCCCCC'}},
+      right:  {style:'thin', color:{rgb:'CCCCCC'}}
+    }
+  };
+}
+
+/* ── construirHojaAlumnos(filas)
+   Recibe un array de registros y devuelve una hoja de trabajo (worksheet)
+   de SheetJS con encabezados formateados y filas coloreadas por estado ── */
+function construirHojaAlumnos(filas){
+  const ws   = {};
+  const cols  = ['A','B','C','D','E','F'];
+  const heads = ['Alumno','Año','División','Estado','Hora entrada','Fecha'];
+
+  // Fila 1: encabezados
+  heads.forEach((h,i)=>{
+    const ref = cols[i]+'1';
+    ws[ref] = { v: h, t:'s', s: estiloEncabezado('003A8C') };
+  });
+
+  // Filas de datos desde fila 2
+  filas.forEach((r,idx)=>{
+    const fila  = idx + 2;
+    const dentro = r.estado === 'Dentro';
+    const bg    = dentro ? 'C6EFCE' : 'FFCCCC';  // verde claro / rojo claro
+    const st    = estiloCelda(bg);
+
+    ws['A'+fila] = { v: r.alumno,           t:'s', s: st };
+    ws['B'+fila] = { v: r.anio+'°',         t:'s', s: {...st, alignment:{horizontal:'center'}} };
+    ws['C'+fila] = { v: r.division+'°',     t:'s', s: {...st, alignment:{horizontal:'center'}} };
+    ws['D'+fila] = { v: r.estado,           t:'s', s: {...st, font:{bold:true, color:{rgb: dentro?'1F6E1F':'9C0006'}}} };
+    ws['E'+fila] = { v: r.hora,             t:'s', s: {...st, alignment:{horizontal:'center'}} };
+    ws['F'+fila] = { v: r.fecha,            t:'s', s: {...st, alignment:{horizontal:'center'}} };
+  });
+
+  // Rango de la hoja
+  ws['!ref'] = `A1:F${filas.length + 1}`;
+  // Anchos de columna
+  ws['!cols'] = [
+    {wch:28}, {wch:8}, {wch:10}, {wch:12}, {wch:14}, {wch:12}
+  ];
+
+  return ws;
+}
+
+/* ── construirHojaResumen(filas)
+   Genera la hoja "Resumen" con conteo de presentes/ausentes por curso ── */
+function construirHojaResumen(todasFilas){
+  const ws   = {};
+  const cols  = ['A','B','C','D','E'];
+  const heads = ['Año','División','Presentes','Ausentes','% Asistencia'];
+  heads.forEach((h,i)=>{
+    ws[cols[i]+'1'] = { v:h, t:'s', s: estiloEncabezado('C41E3A') };
+  });
+
+  // Agrupar por año + division
+  const grupos = {};
+  todasFilas.forEach(r=>{
+    const key = `${r.anio}|${r.division}`;
+    if(!grupos[key]) grupos[key] = {anio:r.anio, div:r.division, presentes:0, ausentes:0};
+    if(r.estado === 'Dentro') grupos[key].presentes++;
+    else grupos[key].ausentes++;
+  });
+
+  Object.values(grupos).sort((a,b)=>{
+    if(a.anio!==b.anio) return parseInt(a.anio)-parseInt(b.anio);
+    return parseInt(a.div)-parseInt(b.div);
+  }).forEach((g,idx)=>{
+    const fila = idx+2;
+    const total = g.presentes + g.ausentes;
+    const pct   = total>0 ? Math.round(g.presentes/total*100)+'%' : '0%';
+    const bg    = g.presentes>=g.ausentes ? 'C6EFCE' : 'FFCCCC';
+    const st    = estiloCelda(bg);
+    ws['A'+fila] = { v: g.anio+'°',    t:'s', s: st };
+    ws['B'+fila] = { v: g.div+'°',     t:'s', s: st };
+    ws['C'+fila] = { v: g.presentes,   t:'n', s: st };
+    ws['D'+fila] = { v: g.ausentes,    t:'n', s: st };
+    ws['E'+fila] = { v: pct,           t:'s', s: st };
+  });
+
+  const n = Object.keys(grupos).length;
+  ws['!ref'] = `A1:E${n+1}`;
+  ws['!cols'] = [{wch:8},{wch:10},{wch:12},{wch:12},{wch:14}];
+  return ws;
+}
+
+/* ── excelDiario()
+   Genera un Excel del día con:
+   - Una hoja "Resumen" general
+   - Una hoja por cada año que tenga alumnos ── */
+function excelDiario(){
+  cargarSheetJS(()=>{
+    const todasFilas = obtenerDatosActuales('', '');
+    if(!todasFilas.length){ alert('No hay datos de asistencia cargados.'); return; }
+
+    const wb = XLSX.utils.book_new();
+    wb.Props = { Title:'Asistencia Diaria', Author:'E.T.P. Nº1' };
+
+    // Hoja resumen
+    XLSX.utils.book_append_sheet(wb, construirHojaResumen(todasFilas), '📊 Resumen');
+
+    // Una hoja por año
+    const porAnio = {};
+    todasFilas.forEach(r=>{
+      if(!porAnio[r.anio]) porAnio[r.anio] = [];
+      porAnio[r.anio].push(r);
+    });
+    Object.keys(porAnio).sort((a,b)=>parseInt(a)-parseInt(b)).forEach(anio=>{
+      XLSX.utils.book_append_sheet(wb, construirHojaAlumnos(porAnio[anio]), `${anio}° Año`);
+    });
+
+    const fecha = new Date().toLocaleDateString('es-AR').replace(/\//g,'-');
+    XLSX.writeFile(wb, `Asistencia_Diaria_${fecha}.xlsx`);
+  });
+}
+
+/* ── excelSemanal()
+   Similar al diario pero con título "Semanal" y filtra por año si se eligió uno.
+   Una hoja por cada año+división con sus alumnos. ── */
+function excelSemanal(){
+  cargarSheetJS(()=>{
+    const filtAnio = document.getElementById('repSemAnio')?.value || '';
+    const todasFilas = obtenerDatosActuales(filtAnio, '');
+    if(!todasFilas.length){ alert('No hay datos para ese filtro.'); return; }
+
+    const wb = XLSX.utils.book_new();
+    wb.Props = { Title:'Asistencia Semanal', Author:'E.T.P. Nº1' };
+
+    XLSX.utils.book_append_sheet(wb, construirHojaResumen(todasFilas), '📊 Resumen');
+
+    // Una hoja por año+división
+    const grupos = {};
+    todasFilas.forEach(r=>{
+      const key = `${r.anio}|${r.division}`;
+      if(!grupos[key]) grupos[key] = [];
+      grupos[key].push(r);
+    });
+    Object.keys(grupos).sort().forEach(key=>{
+      const [anio,div] = key.split('|');
+      XLSX.utils.book_append_sheet(wb, construirHojaAlumnos(grupos[key]), `${anio}°-Div${div}`);
+    });
+
+    const hoy = new Date().toLocaleDateString('es-AR').replace(/\//g,'-');
+    XLSX.writeFile(wb, `Asistencia_Semanal_${hoy}.xlsx`);
+  });
+}
+
+/* ── excelCompleto()
+   Exporta absolutamente todos los alumnos de todos los años y divisiones.
+   Genera:
+   - Hoja "Resumen" con totales por curso
+   - Hoja "Todos los alumnos" con lista completa
+   - Una hoja por cada año (con todos sus divisiones) ── */
+function excelCompleto(){
+  cargarSheetJS(()=>{
+    const todasFilas = obtenerDatosActuales('', '');
+    if(!todasFilas.length){ alert('No hay datos de asistencia cargados.'); return; }
+
+    const wb = XLSX.utils.book_new();
+    wb.Props = { Title:'Asistencia Completa', Author:'E.T.P. Nº1' };
+
+    // Hoja resumen
+    XLSX.utils.book_append_sheet(wb, construirHojaResumen(todasFilas), '📊 Resumen');
+
+    // Hoja con todos los alumnos
+    XLSX.utils.book_append_sheet(wb, construirHojaAlumnos(
+      [...todasFilas].sort((a,b)=>{
+        if(a.anio!==b.anio) return parseInt(a.anio)-parseInt(b.anio);
+        if(a.division!==b.division) return parseInt(a.division)-parseInt(b.division);
+        return a.alumno.localeCompare(b.alumno);
+      })
+    ), '📋 Todos');
+
+    // Una hoja por año
+    const porAnio = {};
+    todasFilas.forEach(r=>{
+      if(!porAnio[r.anio]) porAnio[r.anio] = [];
+      porAnio[r.anio].push(r);
+    });
+    Object.keys(porAnio).sort((a,b)=>parseInt(a)-parseInt(b)).forEach(anio=>{
+      const filasAnio = porAnio[anio].sort((a,b)=>
+        parseInt(a.division)-parseInt(b.division) || a.alumno.localeCompare(b.alumno)
+      );
+      XLSX.utils.book_append_sheet(wb, construirHojaAlumnos(filasAnio), `${anio}° Año`);
+    });
+
+    const hoy = new Date().toLocaleDateString('es-AR').replace(/\//g,'-');
+    XLSX.writeFile(wb, `Asistencia_Completa_${hoy}.xlsx`);
+  });
+}
+
+/* ── AUTO-INICIALIZAR al cargar la página ── */
+if(document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', inicializarReportes);
+} else {
+  inicializarReportes();
+}
+
+/* ============================================================
+   FIN DE FUNCIONES DE REPORTES
+   ============================================================ */
+
+
+</script>
+</body>
+</html>
